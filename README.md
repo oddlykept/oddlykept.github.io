@@ -12,13 +12,13 @@ Static GitHub Pages lookbook and public `/assets/pins/` image host for **Oddly K
 
 ## Publishing to GitHub Pages (Step 1)
 
-1. Create a **public** repository on GitHub named `<your-github-username>.github.io` (do **not** include `amazon`, `amzn`, or `nisha` in the repo/username).
+1. Create a **public** repository on GitHub named `oddlykept.github.io` under the `oddlykept` account.
 2. From this folder, push to `main`:
    ```bash
-   git remote add origin https://github.com/<your-github-username>/<your-github-username>.github.io.git
+   git remote add origin https://github.com/oddlykept/oddlykept.github.io.git
    git push -u origin main
    ```
-3. In GitHub → **Settings → Pages**, confirm Source is **Deploy from a branch** (`main` / `/ (root)`). Your site will be live at `https://<your-github-username>.github.io/`.
+3. In GitHub → **Settings → Pages**, confirm Source is **Deploy from a branch** (`main` / `/ (root)`). Your site will be live at `https://oddlykept.github.io/`.
 
 ## Next Phases Checklist
 
