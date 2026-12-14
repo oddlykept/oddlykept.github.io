@@ -32,7 +32,7 @@
     });
 
     if (visible === 0) {
-      statusEl.textContent = 'No objects match your search. Clear the filter to view all 10 entries.';
+      statusEl.textContent = 'No objects match your search. Clear the filter to view all 15 entries.';
     } else if (activeFilter === 'all' && !q) {
       statusEl.textContent = `Showing all ${visible} objects in the Week 1 cabinet.`;
     } else {
