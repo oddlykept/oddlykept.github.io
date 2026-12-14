@@ -420,80 +420,104 @@ def write_pinterest_csv(items: list[dict], base_url: str) -> Path:
 
 def write_captions_and_inro(base_url: str) -> tuple[Path, Path]:
     captions_path = OUT_REELS / "captions.txt"
-    captions_text = """# ODDLY KEPT (@oddlykept) — WEEK 1 ART-STORE CAROUSELS & REELS
-# Always enable Meta Paid Partnership / Branded Content toggle alongside #Ad in line 1.
+    captions_text = """# ODDLY KEPT (@oddlykept) — WEEK 1 ART-STORE CAROUSELS, REELS & 2026 IG SEO CAPTIONS
+# Strategy (verified 2026 Instagram guidance):
+# - Hard limit of 3-5 hyper-relevant niche hashtags (avoid banned/generic spam like #reels #viral #explore).
+# - Write searchable descriptive keywords naturally in lines 1-2 (Instagram indexes captions + on-screen text).
+# - Always enable Meta Paid Partnership / Branded Content toggle alongside #Ad in line 1.
 
 ========================================================================
 CAROUSEL 01 — ig_carousels/01_pilot_kakuno/ (4 slides)
+Audio suggestion if sharing to Stories: "aesthetic calm piano"
 ========================================================================
-#Ad There is a tiny difference between scratching off a grocery list and actually sitting with a page for ten minutes.
+#Ad Pilot Kaküno matte grey fountain pen — minimalist Japanese stationery find on Amazon India.
 
-We keep reaching for the matte charcoal Pilot Kaküno on morning desks—hexagonal edges so it stays put beside your cup, and an effortless steel nib that never feels precious.
+There is a small shift between rushing a to-do list and sitting down with a quiet notebook for ten minutes. The six-sided charcoal barrel stays put beside your coffee mug without rolling off, and its medium steel nib writes smoothly right out of the box.
 
-Reply ARCHIVE below if you'd like the shelf link sent quietly to your messages (or tap oddlykept.github.io in our bio).
+Reply ARCHIVE below if you'd like the shelf link sent to your DMs (or tap oddlykept.github.io in bio).
 
 As an Amazon Associate I earn from qualifying purchases.
-#stationeryshop #fountainpen #analogdesk #oddlykept #slowmornings
+#fountainpen #stationeryindia #analogdesk #minimaldesk #slowlivingindia
 
 ========================================================================
 CAROUSEL 02 — ig_carousels/02_zouk_wallet/ (4 slides)
+Audio suggestion if sharing to Stories: "warm acoustic guitar instrumental"
 ========================================================================
-#Ad Most wallets either vanish into black nylon or puff up a pocket.
+#Ad ZOUK handmade woven jute and vegan leather zip wallet — tactile everyday carry find under ₹1,000 on Amazon India.
 
-This hand-woven indigo and coral jute wallet by ZOUK sits easily on a café table beside an iced black coffee—finished in soft terracotta vegan leather with room inside for a phone, cards and brass keys.
+Instead of bulky black nylon or synthetic flaps, this indigo-coral geometric jacquard pouch pairs textured raw jute with smooth terracotta vegan leather trim and room inside for a phone, cards, and loose keys.
 
-Say CARRY below if you'd like the shelf note sent over.
+Say CARRY below and I'll send the direct Oddly Kept shelf note to your inbox.
 
 As an Amazon Associate I earn from qualifying purchases.
-#craftobjects #everydaycarry #handmadegoods #oddlykept #designshop
+#everydaycarry #everydaycarryindia #handmadegoods #zouk #minimalstyleindia
 
 ========================================================================
 CAROUSEL 03 — ig_carousels/03_hasthip_kettle/ (4 slides)
+Audio suggestion if sharing to Stories: "cozy morning lofi instrumental"
 ========================================================================
-#Ad Boiling water aggressively burns half the sweetness out of a light roast before the bloom even finishes.
+#Ad HASTHIP 1200ml stovetop gooseneck kettle with built-in lid thermometer — home café pour-over setup under ₹2,000.
 
-The stovetop HASTHIP gooseneck kettle slows down 7 AM—tiered brushed steel, an analog thermometer tucked straight into the lid knob, and a long spout built for a thin, unhurried pour.
+Boiling water poured too fast scalds half the sweetness out of morning coffee. A balanced 304 stainless steel swan-neck kettle and an analog temperature dial right inside the knob make manual pour-over blooming calm and steady.
 
-Comment BREW if you want the direct Amazon India shelf link.
+Comment BREW below if you want the direct Amazon India shelf link.
 
 As an Amazon Associate I earn from qualifying purchases.
-#homecafe #pourover #coffeeritual #oddlykept #tactileobjects
+#homecafeindia #pourovercoffee #morningritual #slowmorning #coffeecorner
 
 ========================================================================
 CAROUSEL 04 — ig_carousels/04_wipro_garnet_desk/ (4 slides)
+Audio suggestion if sharing to Stories: "slowed calm ambient instrumental"
 ========================================================================
-#Ad Overhead tube lights flatten an entire room at 9 PM.
+#Ad Wipro Garnet 6W touch dimming desk lamp over a deep-green vegan leather desk mat — warm WFH study corner under ₹1,500.
 
-Switching to a warm-dimmed gooseneck lamp like the Wipro Garnet over a deep forest vegan-leather blotter immediately carves out a quiet island on any ordinary wooden table.
+Overhead tube lights flatten an entire room after dark. Pairing a soft three-step touch gooseneck lamp with a 90x45 cm wipeable vegan leather desk blotter turns any plain wooden table into a quiet late-evening reading desk.
 
-Say DESK below if you'd like the shelf link for both pieces.
+Say DESK below if you'd like links to both objects from our shelf.
 
 As an Amazon Associate I earn from qualifying purchases.
-#warmdesk #studycorner #slowevening #oddlykept #objectarchive
+#desksetup #wfhindia #minimalsetups #studycorner #aestheticspaces
 
 ========================================================================
-WEEK 1 REELS SCHEDULE (IST) — Rendered MP4s in output/2026-W50/reels/
+WEEK 1 REELS SCHEDULE (IST) — Pre-Mixed 1080x1920 H.264 MP4s in output/2026-W50/reels/
+Note: Each MP4 includes mastered real music (-14 LUFS) + cue-locked ASMR foley.
+Tip: Upload with Original Audio (keep 85-100%) OR layer trending IG "aesthetic lofi" audio softly at 15-20%.
 ========================================================================
 
 REEL 01 (reel_01_desk.mp4) | Mon 7:30 PM IST | Trigger: DESK
-#Ad When overhead lights feel too loud—warm task lighting and a quiet vegan-leather desk mat under ₹1,500 on Amazon India. Say DESK if you'd like the Oddly Kept shelf link.
+Audio baked: Piano Reflections (Mixkit) + shutter & book-page foley | IG search alternative: "calm felt piano aesthetic"
+Caption:
+#Ad Minimalist WFH desk lighting upgrade under ₹1,500 on Amazon India: warm 3-grade touch dimming Wipro Garnet LED lamp paired with a matte green vegan leather desk mat for cozy late-night reading without overhead glare. Say DESK for the Oddly Kept shelf links.
 As an Amazon Associate I earn from qualifying purchases.
+#desksetup #wfhindia #minimalsetups #deskgoals #aestheticspaces
 
 REEL 02 (reel_02_watch.mp4) | Tue 7:00 PM IST | Trigger: WATCH
-#Ad An uncluttered Roman-dial watch that doesn't try too hard—Timex Classics under ₹2,000 on Amazon India. Comment WATCH for the shelf note.
+Audio baked: Sweet September chill lofi (Mixkit) + crisp clasp/shutter foley | IG search alternative: "chill nostalgic lofi beat"
+Caption:
+#Ad Minimalist Roman-dial analog wristwatch under ₹2,000 on Amazon India: clean white Timex Classics dial with slim two-tone steel bracelet that pairs quietly with linen shirts and everyday coffee runs. Comment WATCH for the shelf link.
 As an Amazon Associate I earn from qualifying purchases.
+#minimalwatch #watchcommunityindia #everydaycarry #classicstyle #edcindia
 
 REEL 03 (reel_03_brew.mp4) | Wed 6:00 PM IST | Trigger: BREW
-#Ad Slowing down the first ten minutes of the day with stovetop gooseneck precision and hand-ground coffee under ₹2,000. Comment BREW for the links.
+Audio baked: Serene View ambient acoustic (Mixkit) + real gooseneck pour foley | IG search alternative: "cozy acoustic coffee morning"
+Caption:
+#Ad Home café pour-over coffee setup under ₹2,000 on Amazon India: HASTHIP 1.2L stainless stovetop gooseneck kettle with built-in lid thermometer and steady precision spout for sweet, slow morning extraction. Comment BREW for the direct link.
 As an Amazon Associate I earn from qualifying purchases.
+#homecafe #homecafeindia #pourovercoffee #morningritual #slowmorning
 
 REEL 04 (reel_04_carry.mp4) | Thu 11:30 AM IST | Trigger: CARRY
-#Ad Small woven carry pieces that look better resting on a café table than stuffed out of sight. Say CARRY for the Oddly Kept carry shelf.
+Audio baked: Sleepy Cat sunlit lofi (Mixkit) + linen & paper slide foley | IG search alternative: "aesthetic lofi instrumental"
+Caption:
+#Ad Handmade woven jute and vegan leather everyday carry wallet under ₹1,000 on Amazon India: ZOUK indigo-coral craft zip pouch with phone sleeve and stitched terracotta trim built for clean café tables. Say CARRY for the Oddly Kept link.
 As an Amazon Associate I earn from qualifying purchases.
+#everydaycarry #everydaycarryindia #edcgear #minimalbag #indianhomes
 
 REEL 05 (reel_05_archive.mp4) | Sun 8:30 PM IST | Trigger: ARCHIVE
-#Ad Tactile tools for hours away from a glowing screen—Japanese fountain pens and craft hardware under ₹2,000. Comment ARCHIVE for the full cabinet link.
+Audio baked: Valley Sunset acoustic strings (Mixkit) + fountain-pen paper writing foley | IG search alternative: "studio ghibli inspired soft piano"
+Caption:
+#Ad Screen-free desk stationery find under ₹1,000 on Amazon India: Japanese Pilot Kaküno matte charcoal fountain pen with balanced hexagonal grip and forgiving medium steel nib for unhurried daily notebooks. Comment ARCHIVE for the full cabinet link.
 As an Amazon Associate I earn from qualifying purchases.
+#fountainpen #stationeryshop #analogdesk #slowlivingindia #desksetupindia
 """
     captions_path.write_text(captions_text, encoding="utf-8")
 
