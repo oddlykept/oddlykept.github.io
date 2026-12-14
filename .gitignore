@@ -1,0 +1,7 @@
+.taste-skill/
+.agents/skills/
+skills-lock.json
+scripts/fonts/
+__pycache__/
+*.pyc
+.DS_Store

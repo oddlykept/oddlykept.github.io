@@ -1,93 +1,61 @@
 (() => {
   const searchInput = document.getElementById('archive-search');
-  const resetBtn = document.getElementById('reset-filters');
   const statusEl = document.getElementById('filter-status');
-  const pillarButtons = Array.from(document.querySelectorAll('.filter-btn'));
-  const bracketButtons = Array.from(document.querySelectorAll('.bracket-btn'));
-  const cards = Array.from(document.querySelectorAll('.card'));
-  const pillarSections = Array.from(document.querySelectorAll('.pillar-section'));
-  const anchorButtons = Array.from(document.querySelectorAll('.btn-anchor'));
+  const filterButtons = Array.from(document.querySelectorAll('.filter-chip'));
+  const indexRows = Array.from(document.querySelectorAll('#cabinet-index > li'));
+  const anchorButtons = Array.from(document.querySelectorAll('.anchor-copy'));
 
-  let activePillar = 'all';
-  let activeBracket = 'all';
-  let searchQuery = '';
+  let activeFilter = 'all';
+  let query = '';
 
-  function updateFilters() {
-    const query = searchQuery.trim().toLowerCase();
-    let visibleCount = 0;
+  function applyCabinetFilter() {
+    const q = query.trim().toLowerCase();
+    let visible = 0;
 
-    cards.forEach((card) => {
-      const cardPillar = card.dataset.pillar;
-      const cardBracket = Number(card.dataset.bracket || '0');
-      const cardText = card.textContent.toLowerCase();
+    indexRows.forEach((row) => {
+      const pillar = row.dataset.pillar || '';
+      const maxPrice = Number(row.dataset.max || '0');
+      const kw = (row.dataset.kw || '').toLowerCase();
+      const text = `${row.textContent} ${kw}`.toLowerCase();
 
-      const matchesPillar = activePillar === 'all' || cardPillar === activePillar;
-      const matchesBracket =
-        activeBracket === 'all' || cardBracket <= Number(activeBracket);
-      const matchesQuery = !query || cardText.includes(query);
+      let matchesChip = true;
+      if (activeFilter === 'under-1500') {
+        matchesChip = maxPrice <= 1500;
+      } else if (activeFilter !== 'all') {
+        matchesChip = pillar === activeFilter;
+      }
 
-      const isVisible = matchesPillar && matchesBracket && matchesQuery;
-      card.hidden = !isVisible;
-      if (isVisible) visibleCount += 1;
+      const matchesQuery = !q || text.includes(q);
+      const show = matchesChip && matchesQuery;
+      row.hidden = !show;
+      if (show) visible += 1;
     });
 
-    pillarSections.forEach((section) => {
-      const sectionCards = section.querySelectorAll('.card:not([hidden])');
-      section.hidden = sectionCards.length === 0;
-    });
-
-    const isFiltered =
-      activePillar !== 'all' || activeBracket !== 'all' || query.length > 0;
-    resetBtn.hidden = !isFiltered;
-
-    if (visibleCount === 0) {
-      statusEl.textContent = 'No objects match the current filter. Clear filters to view all 10.';
-    } else if (!isFiltered) {
-      statusEl.textContent = `Showing all ${visibleCount} curated objects across 3 pillars.`;
+    if (visible === 0) {
+      statusEl.textContent = 'No objects match your search. Clear the filter to view all 10 entries.';
+    } else if (activeFilter === 'all' && !q) {
+      statusEl.textContent = `Showing all ${visible} objects in the Week 1 cabinet.`;
     } else {
-      statusEl.textContent = `Showing ${visibleCount} matching ${visibleCount === 1 ? 'object' : 'objects'}.`;
+      statusEl.textContent = `Showing ${visible} matching ${visible === 1 ? 'object' : 'objects'}.`;
     }
   }
 
-  pillarButtons.forEach((btn) => {
+  filterButtons.forEach((btn) => {
     btn.addEventListener('click', () => {
-      activePillar = btn.dataset.pillar || 'all';
-      pillarButtons.forEach((b) =>
+      activeFilter = btn.dataset.filter || 'all';
+      filterButtons.forEach((b) =>
         b.setAttribute('aria-pressed', String(b === btn))
       );
-      updateFilters();
+      applyCabinetFilter();
     });
   });
 
-  bracketButtons.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      activeBracket = btn.dataset.bracket || 'all';
-      bracketButtons.forEach((b) =>
-        b.setAttribute('aria-pressed', String(b === btn))
-      );
-      updateFilters();
+  if (searchInput) {
+    searchInput.addEventListener('input', () => {
+      query = searchInput.value;
+      applyCabinetFilter();
     });
-  });
-
-  searchInput.addEventListener('input', () => {
-    searchQuery = searchInput.value;
-    updateFilters();
-  });
-
-  resetBtn.addEventListener('click', () => {
-    activePillar = 'all';
-    activeBracket = 'all';
-    searchQuery = '';
-    searchInput.value = '';
-    pillarButtons.forEach((b) =>
-      b.setAttribute('aria-pressed', String(b.dataset.pillar === 'all'))
-    );
-    bracketButtons.forEach((b) =>
-      b.setAttribute('aria-pressed', String(b.dataset.bracket === 'all'))
-    );
-    updateFilters();
-    searchInput.focus();
-  });
+  }
 
   anchorButtons.forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -96,20 +64,22 @@
       const base = window.location.href.split('#')[0];
       const url = `${base}#${anchor}`;
       const original = btn.textContent;
-
       try {
         await navigator.clipboard.writeText(url);
-        btn.textContent = 'Copied link';
+        btn.textContent = 'Copied';
       } catch {
         window.location.hash = anchor;
-        btn.textContent = 'Jumped to #' + anchor;
+        btn.textContent = '#' + anchor;
       }
-
       window.setTimeout(() => {
         btn.textContent = original;
-      }, 1500);
+      }, 1400);
     });
   });
 
-  updateFilters();
+  // Ensure initial peek row is marked cleanly if system.js hasn't already
+  const firstPeek = document.querySelector('[data-peek-to]');
+  if (firstPeek && !document.querySelector('[data-peek-to].is-on')) {
+    firstPeek.classList.add('is-on');
+  }
 })();
