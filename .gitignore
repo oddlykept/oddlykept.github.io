@@ -5,3 +5,4 @@ scripts/fonts/
 __pycache__/
 *.pyc
 .DS_Store
+output/*/reels/*.mp4

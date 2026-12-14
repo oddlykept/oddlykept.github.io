@@ -1,11 +1,12 @@
-"""Weekly Sunday automation pipeline for Oddly Kept.
+"""Weekly automation pipeline for Oddly Kept.
 
 Reads products.json and emits:
 1. 15 Pinterest Pins (1000x1500 PNG) into assets/pins/ and output/<week>/pins/
-2. 3 Instagram Starter Grid Posts (1080x1350 PNG) into output/<week>/ig_posts/
+2. 4 Indie Art-Store Instagram Carousels (4 slides x 1080x1350 PNG each = 16 slides)
+   into output/<week>/ig_carousels/<slug>/slide_01.png .. slide_04.png
 3. output/<week>/pinterest_batch.csv (exact 8 Pinterest bulk headers, UTC dates)
-4. output/<week>/reels/captions.txt (IG starter captions + 5 Reel scripts/captions)
-5. output/<week>/inro_setup.md (copy-paste Inro Comment-to-DM setup)
+4. output/<week>/reels/captions.txt (4 human art-store carousel captions + 5 Reel scripts)
+5. output/<week>/inro_setup.md (Inro Comment-to-DM setup)
 """
 
 from __future__ import annotations
@@ -14,27 +15,31 @@ import csv
 import json
 import math
 import random
+import shutil
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 FONTS = ROOT / "scripts" / "fonts"
+SFNS_FONT = Path("/System/Library/Fonts/SFNS.ttf")
 WEEK_ID = "2026-W50"
 OUT_WEEK = ROOT / "output" / WEEK_ID
 OUT_PINS_WEEK = OUT_WEEK / "pins"
-OUT_IG = OUT_WEEK / "ig_posts"
+OUT_CAROUSELS = OUT_WEEK / "ig_carousels"
 OUT_REELS = OUT_WEEK / "reels"
 ASSETS_PINS = ROOT / "assets" / "pins"
 
-for d in (OUT_PINS_WEEK, OUT_IG, OUT_REELS, ASSETS_PINS):
+for d in (OUT_PINS_WEEK, OUT_CAROUSELS, OUT_REELS, ASSETS_PINS):
     d.mkdir(parents=True, exist_ok=True)
 
-STONE = (238, 238, 235)      # #eeeeeb
-LINEN = (225, 225, 221)      # #e1e1dd
-CHARCOAL = (28, 29, 31)      # #1c1d1f
-MUTED = (92, 94, 98)         # #5c5e62
-TERRACOTTA = (194, 80, 27)   # #c2501b
-PAPER_LINE = (206, 204, 198)
+# Tactile indie paper & ink palette
+STONE = (245, 241, 232)       # #F5F1E8 warm cotton cardstock
+STONE_ALT = (237, 232, 222)   # #EDE8DE subtle inset mat
+CHARCOAL = (28, 29, 31)       # #1C1D1F ink black
+MUTED = (95, 92, 86)          # #5F5C56 warm graphite
+TERRACOTTA = (184, 74, 39)    # #B84A27 studio ochre-terracotta
+PAPER_LINE = (213, 207, 194)  # #D5CFC2 hairline divider
+INK_CREAM = (249, 246, 240)   # #F9F6F0 warm photo type
 
 
 def load_font(name: str, size: int, weight: int | None = None) -> ImageFont.FreeTypeFont:
@@ -47,7 +52,20 @@ def load_font(name: str, size: int, weight: int | None = None) -> ImageFont.Free
     return font
 
 
-def add_paper_grain(img: Image.Image, strength: int = 8, seed: int = 11) -> Image.Image:
+def load_ui_font(size: int, weight: int | None = None) -> ImageFont.FreeTypeFont:
+    """Use SFNS when ₹ or ★ glyph support is needed alongside clean studio sans."""
+    if SFNS_FONT.exists():
+        font = ImageFont.truetype(str(SFNS_FONT), size=size)
+        if weight is not None:
+            try:
+                font.set_variation_by_axes([weight])
+            except Exception:
+                pass
+        return font
+    return load_font("InstrumentSans-Var.ttf", size=size, weight=weight)
+
+
+def add_paper_grain(img: Image.Image, strength: int = 6, seed: int = 11, blend: float = 0.03) -> Image.Image:
     rng = random.Random(seed)
     w, h = img.size
     noise = Image.new("RGB", (w // 2, h // 2))
@@ -57,7 +75,7 @@ def add_paper_grain(img: Image.Image, strength: int = 8, seed: int = 11) -> Imag
         pixels.append((128 + d, 128 + d, 128 + d))
     noise.putdata(pixels)
     noise = noise.resize((w, h), Image.Resampling.BILINEAR)
-    return Image.blend(img, noise, 0.035)
+    return Image.blend(img, noise, blend)
 
 
 def draw_star(draw: ImageDraw.ImageDraw, cx: float, cy: float, r_outer: float, fill: tuple[int, int, int]) -> None:
@@ -86,92 +104,113 @@ def wrap_lines(draw: ImageDraw.ImageDraw, text: str, font: ImageFont.FreeTypeFon
     return lines
 
 
-def crop_cover(src_path: Path, target_w: int, target_h: int, focus: tuple[float, float] = (0.5, 0.5)) -> Image.Image:
+def crop_cover_zoom(
+    src_path: Path,
+    target_w: int,
+    target_h: int,
+    focus: tuple[float, float] = (0.5, 0.5),
+    zoom: float = 1.0,
+) -> Image.Image:
+    """Cover crop with optional center-point magnification (`zoom >= 1.0`)."""
     im = Image.open(src_path).convert("RGB")
     sw, sh = im.size
     target_ratio = target_w / target_h
     src_ratio = sw / sh
     if src_ratio > target_ratio:
-        new_w = int(sh * target_ratio)
-        left = int((sw - new_w) * focus[0])
-        left = max(0, min(sw - new_w, left))
-        im = im.crop((left, 0, left + new_w, sh))
+        base_h = sh
+        base_w = sh * target_ratio
     else:
-        new_h = int(sw / target_ratio)
-        top = int((sh - new_h) * focus[1])
-        top = max(0, min(sh - new_h, top))
-        im = im.crop((0, top, sw, top + new_h))
+        base_w = sw
+        base_h = sw / target_ratio
+
+    crop_w = base_w / max(1.0, zoom)
+    crop_h = base_h / max(1.0, zoom)
+    cx = sw * focus[0]
+    cy = sh * focus[1]
+    left = max(0.0, min(sw - crop_w, cx - crop_w / 2.0))
+    top = max(0.0, min(sh - crop_h, cy - crop_h / 2.0))
+    im = im.crop((left, top, left + crop_w, top + crop_h))
     return im.resize((target_w, target_h), Image.Resampling.LANCZOS)
 
 
-def to_ascii_tier(price_tier: str) -> str:
-    return price_tier.replace("₹", "INR ").upper()
+def apply_vertical_scrim(
+    base: Image.Image,
+    y_start: int,
+    y_end: int,
+    max_alpha: int = 145,
+    top_down: bool = False,
+) -> Image.Image:
+    """Soft gradient scrim so light ink text remains effortlessly legible over raw photography."""
+    w, h = base.size
+    overlay = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    odraw = ImageDraw.Draw(overlay)
+    span = max(1, y_end - y_start)
+    for y in range(max(0, y_start), min(h, y_end)):
+        t = (y - y_start) / span
+        if top_down:
+            t = 1.0 - t
+        # Smoothstep falloff
+        eased = t * t * (3.0 - 2.0 * t)
+        a = int(max_alpha * eased)
+        odraw.line([(0, y), (w, y)], fill=(18, 17, 15, a))
+    return Image.alpha_composite(base.convert("RGBA"), overlay).convert("RGB")
 
 
 def render_pin(item: dict, idx: int) -> Path:
     W, H = 1000, 1500
     canvas = Image.new("RGB", (W, H), STONE)
-    canvas = add_paper_grain(canvas, strength=7, seed=idx + 10)
+    canvas = add_paper_grain(canvas, strength=6, seed=idx + 10)
     draw = ImageDraw.Draw(canvas)
 
-    # Top editorial photograph frame (880 x 720, inset 60px)
     photo_path = ROOT / item["photo_ref"]
-    focus_options = [(0.5, 0.5), (0.72, 0.45), (0.32, 0.55), (0.6, 0.35), (0.42, 0.6)]
+    focus_options = [(0.5, 0.5), (0.58, 0.45), (0.42, 0.55), (0.55, 0.40), (0.48, 0.52)]
     focus = focus_options[idx % len(focus_options)]
-    photo = crop_cover(photo_path, 880, 700, focus=focus)
+    photo = crop_cover_zoom(photo_path, 880, 720, focus=focus, zoom=1.0)
     canvas.paste(photo, (60, 60))
-
-    # Subtle outer frame line around photo
-    draw.rectangle((60, 60, 940, 760), outline=PAPER_LINE, width=2)
+    draw.rectangle((60, 60, 940, 780), outline=PAPER_LINE, width=2)
 
     # Hard-coded #Ad pill in top-left safe margin
-    sans_ad = load_font("InstrumentSans-Var.ttf", 22, weight=600)
-    draw.rounded_rectangle((84, 84, 166, 128), radius=6, fill=CHARCOAL)
-    draw.text((104, 93), "#Ad", font=sans_ad, fill=STONE)
+    sans_ad = load_font("InstrumentSans-Var.ttf", 21, weight=600)
+    draw.rounded_rectangle((84, 84, 162, 126), radius=5, fill=CHARCOAL)
+    draw.text((103, 93), "#Ad", font=sans_ad, fill=STONE)
 
-    # Brand header line under photo
-    sans_meta = load_font("InstrumentSans-Var.ttf", 24, weight=500)
-    mono_meta = load_font("JetBrainsMono-Medium.ttf", 21)
-    y = 796
+    sans_meta = load_font("InstrumentSans-Var.ttf", 23, weight=500)
+    ui_meta = load_ui_font(22, weight=500)
+    y = 812
     draw.text((60, y), f"Oddly Kept  ·  {item['pillar']}", font=sans_meta, fill=MUTED)
-    tier_txt = to_ascii_tier(item["price_tier"])
-    tier_w = draw.textlength(tier_txt, font=mono_meta)
-    draw.text((940 - tier_w, y + 3), tier_txt, font=mono_meta, fill=TERRACOTTA)
+    tier_txt = item["price_tier"]
+    tier_w = draw.textlength(tier_txt, font=ui_meta)
+    draw.text((940 - tier_w, y + 2), tier_txt, font=ui_meta, fill=TERRACOTTA)
 
-    # Editorial serif headline
-    serif_title = load_font("InstrumentSerif-Regular.ttf", 66)
+    serif_title = load_font("InstrumentSerif-Regular.ttf", 64)
     title_lines = wrap_lines(draw, item["title"], serif_title, 880)[:3]
-    y = 852
+    y = 864
     for line in title_lines:
         draw.text((60, y), line, font=serif_title, fill=CHARCOAL)
-        y += 72
+        y += 70
 
-    # Subtle terracotta rule
-    y += 14
-    draw.line((60, y, 164, y), fill=TERRACOTTA, width=4)
-    y += 26
+    y += 12
+    draw.line((60, y, 148, y), fill=TERRACOTTA, width=3)
+    y += 24
 
-    # Tactile body sentence
-    sans_body = load_font("InstrumentSans-Var.ttf", 30, weight=400)
+    sans_body = load_font("InstrumentSans-Var.ttf", 29, weight=400)
     body_lines = wrap_lines(draw, item["editorial_note"], sans_body, 880)[:3]
     for line in body_lines:
         draw.text((60, y), line, font=sans_body, fill=CHARCOAL)
-        y += 42
+        y += 40
 
-    # Spec line
-    mono_spec = load_font("JetBrainsMono-Medium.ttf", 20)
-    draw.line((60, 1272, 940, 1272), fill=PAPER_LINE, width=2)
-    draw.text((60, 1292), item["spec_line"], font=mono_spec, fill=MUTED)
+    mono_spec = load_font("JetBrainsMono-Medium.ttf", 19)
+    draw.line((60, 1280, 940, 1280), fill=PAPER_LINE, width=2)
+    draw.text((60, 1300), item["spec_line"], font=mono_spec, fill=MUTED)
 
-    # Vetted rating stamp pill (bottom-left safe zone) + CTA hint (bottom-right)
-    stamp_y = 1354
-    stamp_h = 58
-    stamp_text = f" {item['rating']:.1f}  //  {item['reviews_count']:,} RATINGS  //  VETTED"
-    text_w = draw.textlength(stamp_text, font=mono_meta)
+    stamp_y = 1362
+    stamp_h = 56
+    stamp_text = f" {item['rating']:.1f}  ·  {item['reviews_count']:,} ratings  ·  vetted"
+    text_w = draw.textlength(stamp_text, font=sans_meta)
     pill_w = int(text_w + 56)
-    draw.rounded_rectangle((60, stamp_y, 60 + pill_w, stamp_y + stamp_h), radius=6, fill=CHARCOAL, outline=CHARCOAL, width=2)
-    draw_star(draw, 86, stamp_y + stamp_h / 2, 11, TERRACOTTA)
-    draw.text((100, stamp_y + 17), stamp_text, font=mono_meta, fill=STONE)
+    draw.rounded_rectangle((60, stamp_y, 60 + pill_w, stamp_y + stamp_h), radius=6, fill=CHARCOAL)
+    draw_star(draw, 86, stamp_y + stamp_h / 2, 10, TERRACOTTA)
+    draw.text((100, stamp_y + 15), stamp_text, font=sans_meta, fill=STONE)
 
     cta_txt = "oddlykept.github.io"
     cta_w = draw.textlength(cta_txt, font=sans_meta)
@@ -185,70 +224,150 @@ def render_pin(item: dict, idx: int) -> Path:
     return out_asset
 
 
-def render_ig_starter_post(
-    filename: str,
-    photo_path: Path,
-    kicker: str,
-    headline: str,
-    picks: list[dict],
-    keyword: str,
-    seed: int,
-) -> Path:
+def draw_translucent_tag(base: Image.Image, xy: tuple[int, int], text: str, font: ImageFont.FreeTypeFont) -> Image.Image:
+    rgba = base.convert("RGBA")
+    tmp_draw = ImageDraw.Draw(rgba)
+    tw = tmp_draw.textlength(text, font=font)
+    px, py = xy
+    box = (px, py, int(px + tw + 32), py + 40)
+    overlay = Image.new("RGBA", rgba.size, (0, 0, 0, 0))
+    od = ImageDraw.Draw(overlay)
+    od.rounded_rectangle(box, radius=20, fill=(245, 241, 232, 218), outline=(213, 207, 194, 240), width=1)
+    od.text((px + 16, py + 8), text, font=font, fill=CHARCOAL)
+    return Image.alpha_composite(rgba, overlay).convert("RGB")
+
+
+def render_object_carousel(story: dict, item: dict) -> list[Path]:
+    """Render a 4-slide 1080x1350 indie art-store carousel for a single real object."""
+    slug_dir = OUT_CAROUSELS / story["folder"]
+    slug_dir.mkdir(parents=True, exist_ok=True)
     W, H = 1080, 1350
-    canvas = Image.new("RGB", (W, H), STONE)
-    canvas = add_paper_grain(canvas, strength=7, seed=seed)
-    draw = ImageDraw.Draw(canvas)
+    saved: list[Path] = []
 
-    # Top photo frame
-    photo = crop_cover(photo_path, 960, 620, focus=(0.55, 0.48))
-    canvas.paste(photo, (60, 60))
-    draw.rectangle((60, 60, 1020, 680), outline=PAPER_LINE, width=2)
+    serif_hero = load_font("InstrumentSerif-Regular.ttf", 70)
+    serif_mid = load_font("InstrumentSerif-Regular.ttf", 48)
+    serif_card = load_font("InstrumentSerif-Regular.ttf", 52)
+    sans_sm = load_font("InstrumentSans-Var.ttf", 22, weight=500)
+    sans_xs = load_font("InstrumentSans-Var.ttf", 19, weight=500)
+    sans_body = load_font("InstrumentSans-Var.ttf", 27, weight=400)
+    ui_sm = load_ui_font(22, weight=500)
 
-    # Top-left #Ad pill
-    sans_ad = load_font("InstrumentSans-Var.ttf", 22, weight=600)
-    draw.rounded_rectangle((84, 84, 168, 128), radius=6, fill=CHARCOAL)
-    draw.text((105, 93), "#Ad", font=sans_ad, fill=STONE)
+    # ── SLIDE 01: Full-bleed opening mood + quiet editorial whisper ──
+    s1 = crop_cover_zoom(ROOT / story["s1_photo"], W, H, focus=story.get("s1_focus", (0.5, 0.5)), zoom=story.get("s1_zoom", 1.0))
+    s1 = apply_vertical_scrim(s1, 900, H, max_alpha=150)
+    s1 = apply_vertical_scrim(s1, 0, 210, max_alpha=55, top_down=True)
+    s1 = add_paper_grain(s1, strength=5, seed=story["seed"] + 1, blend=0.025)
+    s1 = draw_translucent_tag(s1, (64, 62), f"#Ad  ·  object {item['index']}", sans_xs)
+    d1 = ImageDraw.Draw(s1)
 
-    # Kicker & Serif headline
-    sans_meta = load_font("InstrumentSans-Var.ttf", 24, weight=500)
-    draw.text((60, 712), f"Oddly Kept  ·  {kicker}", font=sans_meta, fill=TERRACOTTA)
+    h1_lines = wrap_lines(d1, story["s1_title"], serif_hero, 920)[:2]
+    y = 1058 if len(h1_lines) == 2 else 1126
+    for line in h1_lines:
+        d1.text((64, y), line, font=serif_hero, fill=INK_CREAM)
+        y += 76
+    d1.text((64, y + 10), story["s1_sub"], font=sans_sm, fill=(230, 224, 212))
+    c1 = "01 / 04  →"
+    d1.text((1016 - d1.textlength(c1, font=sans_xs), y + 13), c1, font=sans_xs, fill=(230, 224, 212))
+    p1 = slug_dir / "slide_01.png"
+    s1.save(p1, "PNG", optimize=True)
+    saved.append(p1)
 
-    serif = load_font("InstrumentSerif-Regular.ttf", 62)
-    h_lines = wrap_lines(draw, headline, serif, 960)[:2]
-    y = 758
-    for line in h_lines:
-        draw.text((60, y), line, font=serif, fill=CHARCOAL)
-        y += 68
+    # ── SLIDE 02: Gallery cotton mount + mood-2 print + shopkeeper observation ──
+    s2 = Image.new("RGB", (W, H), STONE)
+    s2 = add_paper_grain(s2, strength=6, seed=story["seed"] + 2, blend=0.03)
+    d2 = ImageDraw.Draw(s2)
 
-    # Compact editorial list of 3 picks
-    sans_item = load_font("InstrumentSans-Var.ttf", 26, weight=600)
-    mono_sub = load_font("JetBrainsMono-Medium.ttf", 20)
-    y += 18
-    for p in picks[:3]:
-        draw.line((60, y, 1020, y), fill=PAPER_LINE, width=2)
-        y += 18
-        draw.text((60, y), p["title"], font=sans_item, fill=CHARCOAL)
-        tier = to_ascii_tier(p["price_tier"])
-        tw = draw.textlength(tier, font=mono_sub)
-        draw.text((1020 - tw, y + 4), tier, font=mono_sub, fill=TERRACOTTA)
+    print_img = crop_cover_zoom(ROOT / story["s2_photo"], 904, 860, focus=story.get("s2_focus", (0.5, 0.5)), zoom=story.get("s2_zoom", 1.0))
+    # Subtle soft drop mat behind mounted print
+    d2.rectangle((92, 92, 996, 956), fill=STONE_ALT)
+    s2.paste(print_img, (88, 86))
+    d2.rectangle((88, 86, 992, 946), outline=PAPER_LINE, width=2)
+
+    d2.line((88, 1004, 140, 1004), fill=TERRACOTTA, width=3)
+    s2_lines = wrap_lines(d2, story["s2_note"], serif_mid, 904)[:3]
+    y = 1034
+    for line in s2_lines:
+        d2.text((88, y), line, font=serif_mid, fill=CHARCOAL)
+        y += 58
+
+    d2.text((88, 1262), f"Oddly Kept  ·  {story['s2_mood_tag']}", font=sans_xs, fill=MUTED)
+    c2 = "02 / 04  →"
+    d2.text((992 - d2.textlength(c2, font=sans_xs), 1262), c2, font=sans_xs, fill=MUTED)
+    p2 = slug_dir / "slide_02.png"
+    s2.save(p2, "PNG", optimize=True)
+    saved.append(p2)
+
+    # ── SLIDE 03: Tactile close-up / hands-in-frame detail mood ──
+    s3 = crop_cover_zoom(ROOT / story["s3_photo"], W, H, focus=story.get("s3_focus", (0.5, 0.5)), zoom=story.get("s3_zoom", 1.0))
+    s3 = apply_vertical_scrim(s3, 1010, H, max_alpha=155)
+    s3 = add_paper_grain(s3, strength=5, seed=story["seed"] + 3, blend=0.025)
+    d3 = ImageDraw.Draw(s3)
+    s3_lines = wrap_lines(d3, story["s3_note"], sans_body, 860)[:2]
+    y = 1170 if len(s3_lines) == 2 else 1206
+    for line in s3_lines:
+        d3.text((64, y), line, font=sans_body, fill=INK_CREAM)
         y += 38
-        draw.text((60, y), f"{p['rating']:.1f} / 5 ({p['reviews_count']:,} ratings)  ·  {p['spec_line']}", font=mono_sub, fill=MUTED)
-        y += 40
+    d3.text((64, 1266), story["s3_mood_tag"], font=sans_xs, fill=(215, 209, 198))
+    c3 = "03 / 04  →"
+    d3.text((1016 - d3.textlength(c3, font=sans_xs), 1266), c3, font=sans_xs, fill=(215, 209, 198))
+    p3 = slug_dir / "slide_03.png"
+    s3.save(p3, "PNG", optimize=True)
+    saved.append(p3)
 
-    # Bottom trigger bar
-    draw.rounded_rectangle((60, 1218, 1020, 1286), radius=6, fill=CHARCOAL)
-    draw_star(draw, 94, 1252, 10, TERRACOTTA)
-    draw.text((118, 1236), f"Comment {keyword} for direct Amazon India archive links", font=sans_item, fill=STONE)
+    # ── SLIDE 04: Tactile parcel / art-store specimen card ──
+    s4 = Image.new("RGB", (W, H), STONE)
+    s4 = add_paper_grain(s4, strength=6, seed=story["seed"] + 4, blend=0.03)
+    d4 = ImageDraw.Draw(s4)
 
-    out_path = OUT_IG / filename
-    canvas.save(out_path, "PNG", optimize=True)
-    return out_path
+    # Delicate archival stationery double hairline frame
+    d4.rectangle((48, 48, W - 48, H - 48), outline=PAPER_LINE, width=2)
+    d4.rectangle((58, 58, W - 58, H - 58), outline=(228, 223, 212), width=1)
+
+    thumb = crop_cover_zoom(ROOT / story["s4_photo"], 884, 480, focus=story.get("s4_focus", (0.5, 0.5)), zoom=story.get("s4_zoom", 1.0))
+    s4.paste(thumb, (98, 102))
+    d4.rectangle((98, 102, 982, 582), outline=PAPER_LINE, width=2)
+
+    d4.text((98, 618), f"ODDLY KEPT  ·  SHELF OBJECT {item['index']}", font=sans_xs, fill=TERRACOTTA)
+    card_title_lines = wrap_lines(d4, item["title"], serif_card, 884)[:2]
+    y = 656
+    for line in card_title_lines:
+        d4.text((98, y), line, font=serif_card, fill=CHARCOAL)
+        y += 60
+
+    y += 12
+    why_lines = wrap_lines(d4, story["s4_why"], sans_body, 884)[:3]
+    for line in why_lines:
+        d4.text((98, y), line, font=sans_body, fill=CHARCOAL)
+        y += 39
+
+    y += 22
+    d4.line((98, y, 982, y), fill=PAPER_LINE, width=1)
+    y += 24
+    material_line = f"{story['s4_materials']}  ·  {item['price_tier']} on Amazon India"
+    for line in wrap_lines(d4, material_line, ui_sm, 884)[:2]:
+        d4.text((98, y), line, font=ui_sm, fill=MUTED)
+        y += 32
+
+    y += 22
+    invite_lines = wrap_lines(d4, story["s4_invite"], sans_sm, 884)[:2]
+    for line in invite_lines:
+        d4.text((98, y), line, font=sans_sm, fill=TERRACOTTA)
+        y += 32
+
+    # Quiet compliance footer inside specimen card
+    d4.line((98, 1206, 982, 1206), fill=PAPER_LINE, width=1)
+    foot_left = f"{item['rating']:.1f} stars across {item['reviews_count']:,} reader reviews  ·  #Ad paid affiliate archive"
+    d4.text((98, 1228), foot_left, font=sans_xs, fill=MUTED)
+    c4 = "04 / 04"
+    d4.text((982 - d4.textlength(c4, font=sans_xs), 1228), c4, font=sans_xs, fill=MUTED)
+
+    p4 = slug_dir / "slide_04.png"
+    s4.save(p4, "PNG", optimize=True)
+    saved.append(p4)
+    return saved
 
 
 def write_pinterest_csv(items: list[dict], base_url: str) -> Path:
-    # 15 upcoming future slots starting Tue 2026-12-15 through Mon 2026-12-21 (IST -> UTC)
-    # 2:30 PM IST = 09:00:00Z, 8:30 PM IST = 15:00:00Z
-    # Sun Dec 20: 12:00 PM IST = 06:30:00Z, 8:00 PM IST = 14:30:00Z, 9:30 PM IST = 16:00:00Z
     utc_slots = [
         "2026-12-15T09:00:00",
         "2026-12-15T15:00:00",
@@ -299,79 +418,82 @@ def write_pinterest_csv(items: list[dict], base_url: str) -> Path:
     return csv_path
 
 
-def write_captions_and_inro(items: list[dict], base_url: str) -> tuple[Path, Path]:
+def write_captions_and_inro(base_url: str) -> tuple[Path, Path]:
     captions_path = OUT_REELS / "captions.txt"
-    captions_text = f"""# ODDLY KEPT (@oddlykept) — WEEK 1 INSTAGRAM STARTER POSTS & REEL SCRIPTS
+    captions_text = """# ODDLY KEPT (@oddlykept) — WEEK 1 ART-STORE CAROUSELS & REELS
 # Always enable Meta Paid Partnership / Branded Content toggle alongside #Ad in line 1.
 
 ========================================================================
-STARTER GRID POST 01 (Upload before publishing Reels) — Image: ig_posts/post_01_desk_light.png
+CAROUSEL 01 — ig_carousels/01_pilot_kakuno/ (4 slides)
 ========================================================================
-#Ad Five tactile upgrades for a calmer desk under ₹2,500 on Amazon India.
-Every object passes ≥4.2★ across 100+ ratings — from the V-CUBE 90×45 vegan leather mat (4.3★) and Wipro Garnet 6W touch lamp (4.4★, 19,200+ ratings) to the Quntis asymmetric monitor light bar and Dyazo clamp-on mesh tray.
-Comment DESK and I'll send the direct Oddly Kept shelf link.
+#Ad There is a tiny difference between scratching off a grocery list and actually sitting with a page for ten minutes.
+
+We keep reaching for the matte charcoal Pilot Kaküno on morning desks—hexagonal edges so it stays put beside your cup, and an effortless steel nib that never feels precious.
+
+Reply ARCHIVE below if you'd like the shelf link sent quietly to your messages (or tap oddlykept.github.io in our bio).
 
 As an Amazon Associate I earn from qualifying purchases.
-#minimaldesk #desksetupindia #wfhsetup #oddlykept #amazonfindsindia
+#stationeryshop #fountainpen #analogdesk #oddlykept #slowmornings
 
 ========================================================================
-STARTER GRID POST 02 — Image: ig_posts/post_02_carry_watch.png
+CAROUSEL 02 — ig_carousels/02_zouk_wallet/ (4 slides)
 ========================================================================
-#Ad Clean wristwear, slim pocket carry and 925 silver under ₹2,500 on Amazon India.
-Includes Timex Classics round-dial analog watches (4.2★, 1,100+ ratings), ZOUK's handmade jute & vegan leather wallet (4.6★), DailyObjects Sol Box sling (4.3★), Storite slim RFID holder (4.3★), and GIVA's 925 silver prism pendant.
-Comment WATCH or CARRY for the vetted archive links.
+#Ad Most wallets either vanish into black nylon or puff up a pocket.
+
+This hand-woven indigo and coral jute wallet by ZOUK sits easily on a café table beside an iced black coffee—finished in soft terracotta vegan leather with room inside for a phone, cards and brass keys.
+
+Say CARRY below if you'd like the shelf note sent over.
 
 As an Amazon Associate I earn from qualifying purchases.
-#everydaycarry #minimalwatch #edcindia #oddlykept #minimalstyle
+#craftobjects #everydaycarry #handmadegoods #oddlykept #designshop
 
 ========================================================================
-STARTER GRID POST 03 — Image: ig_posts/post_03_home_cafe.png
+CAROUSEL 03 — ig_carousels/03_hasthip_kettle/ (4 slides)
 ========================================================================
-#Ad Slow morning pour-over hardware and screen-free craft under ₹2,000 on Amazon India.
-Featuring the HASTHIP 1.2L stovetop gooseneck kettle with lid thermometer (4.4★), Bison stepped manual burr grinder (4.2★, 955 ratings), Sipologie borosilicate pour-over carafe (4.5★), and CUTEBEE's wooden DIY book nook kit (4.7★, 1,568 ratings).
-Comment BREW for the setup links.
+#Ad Boiling water aggressively burns half the sweetness out of a light roast before the bloom even finishes.
+
+The stovetop HASTHIP gooseneck kettle slows down 7 AM—tiered brushed steel, an analog thermometer tucked straight into the lid knob, and a long spout built for a thin, unhurried pour.
+
+Comment BREW if you want the direct Amazon India shelf link.
 
 As an Amazon Associate I earn from qualifying purchases.
-#homecafeindia #pourovercoffee #slowmornings #oddlykept #analogcraft
+#homecafe #pourover #coffeeritual #oddlykept #tactileobjects
 
 ========================================================================
-WEEK 1 REELS SCHEDULE (IST) & 12-SECOND SCRIPTS (#Ad burned 0.0s–3.5s)
+CAROUSEL 04 — ig_carousels/04_wipro_garnet_desk/ (4 slides)
+========================================================================
+#Ad Overhead tube lights flatten an entire room at 9 PM.
+
+Switching to a warm-dimmed gooseneck lamp like the Wipro Garnet over a deep forest vegan-leather blotter immediately carves out a quiet island on any ordinary wooden table.
+
+Say DESK below if you'd like the shelf link for both pieces.
+
+As an Amazon Associate I earn from qualifying purchases.
+#warmdesk #studycorner #slowevening #oddlykept #objectarchive
+
+========================================================================
+WEEK 1 REELS SCHEDULE (IST) — Rendered MP4s in output/2026-W50/reels/
 ========================================================================
 
-REEL 01 | Mon 7:30 PM IST | Trigger: DESK
-- 0.0–3.5s: Dark desk fade-in; warm task lamp switches on over vegan leather mat. Text: "Stop ruining good desks with RGB glare." + top-left #Ad.
-- 3.5–9.0s: Split wipe showing stitched vegan leather grain, 3-grade touch dimming, and clamp-on cable tray.
-- 9.0–12.0s: End-card stamp "4.4★ // 19,233 RATINGS // VETTED" -> "Comment DESK"
-Caption:
-#Ad Matte vegan leather + warm touch task light, vetted ≥4.2★ on Amazon India. Comment DESK for the Oddly Kept links.
+REEL 01 (reel_01_desk.mp4) | Mon 7:30 PM IST | Trigger: DESK
+#Ad When overhead lights feel too loud—warm task lighting and a quiet vegan-leather desk mat under ₹1,500 on Amazon India. Say DESK if you'd like the Oddly Kept shelf link.
+As an Amazon Associate I earn from qualifying purchases.
 
-REEL 02 | Tue 7:00 PM IST | Trigger: WATCH
-- 0.0–3.5s: Macro orbit pan across brushed analog dial on warm limestone. Text: "Clean analog dials without the luxury markup." + top-left #Ad.
-- 3.5–9.0s: 3 beat-synced cuts: stitched leather strap, wrist profile, brown dial sunlight gleam.
-- 9.0–12.0s: End-card stamp "4.2★ // 1,152 RATINGS // UNDER ₹2,000" -> "Comment WATCH"
-Caption:
-#Ad Two Timex round-dial analog watches under ₹2,500 vetted for everyday wear on Amazon India. Comment WATCH for archive links.
+REEL 02 (reel_02_watch.mp4) | Tue 7:00 PM IST | Trigger: WATCH
+#Ad An uncluttered Roman-dial watch that doesn't try too hard—Timex Classics under ₹2,000 on Amazon India. Comment WATCH for the shelf note.
+As an Amazon Associate I earn from qualifying purchases.
 
-REEL 03 | Wed 6:00 PM IST | Trigger: BREW
-- 0.0–3.5s: Warm morning light + steam as gooseneck spout tilts slowly. Text: "Your morning coffee tastes harsh for one reason." + top-left #Ad.
-- 3.5–9.0s: Stepped manual burr grinder click + clear borosilicate pour-over bloom.
-- 9.0–12.0s: End-card stamp "4.4★ // 151 RATINGS // 304 STEEL" -> "Comment BREW"
-Caption:
-#Ad Stovetop gooseneck precision & manual burr milling under ₹2,000—vetted 4.2★+ on Amazon India. Comment BREW for the setup.
+REEL 03 (reel_03_brew.mp4) | Wed 6:00 PM IST | Trigger: BREW
+#Ad Slowing down the first ten minutes of the day with stovetop gooseneck precision and hand-ground coffee under ₹2,000. Comment BREW for the links.
+As an Amazon Associate I earn from qualifying purchases.
 
-REEL 04 | Thu 11:30 AM IST | Trigger: CARRY
-- 0.0–3.5s: Overhead flatlay drop-in on limestone; slim RFID card holder snaps into frame. Text: "Fix your bulky pocket EDC in two swaps." + top-left #Ad.
-- 3.5–9.0s: Thick bifold comparison vs. slim vertical sleeve + ZOUK raw jute wallet + DailyObjects box sling.
-- 9.0–12.0s: End-card stamp "4.6★ // ZOUK + STORITE // CARRY" -> "Comment CARRY"
-Caption:
-#Ad Slim RFID sleeves, raw jute wallets & structured slings under ₹1,500 on Amazon India. Comment CARRY for the vetted list.
+REEL 04 (reel_04_carry.mp4) | Thu 11:30 AM IST | Trigger: CARRY
+#Ad Small woven carry pieces that look better resting on a café table than stuffed out of sight. Say CARRY for the Oddly Kept carry shelf.
+As an Amazon Associate I earn from qualifying purchases.
 
-REEL 05 | Sun 8:30 PM IST | Trigger: ARCHIVE
-- 0.0–3.5s: Top-down glide from messy cords to clamp-on tray, Pilot Kakuno pen, and lit wooden Book Nook. Text: "3 quiet desk fixes that make any table feel custom." + top-left #Ad.
-- 3.5–9.0s: Asymmetric monitor light bar sweep + notebook writing + warm miniature shelf glow.
-- 9.0–12.0s: End-card stamp "4.7★ // 1,568 RATINGS // BOOK NOOK" -> "Comment ARCHIVE"
-Caption:
-#Ad Glare-free screen lighting, cable control, Japanese fountain pens & wooden craft kits under ₹2,500. Comment ARCHIVE for links.
+REEL 05 (reel_05_archive.mp4) | Sun 8:30 PM IST | Trigger: ARCHIVE
+#Ad Tactile tools for hours away from a glowing screen—Japanese fountain pens and craft hardware under ₹2,000. Comment ARCHIVE for the full cabinet link.
+As an Amazon Associate I earn from qualifying purchases.
 """
     captions_path.write_text(captions_text, encoding="utf-8")
 
@@ -401,48 +523,138 @@ Enable **Comment Pacing** and set a **hard monthly active-contact cap** before t
     return captions_path, inro_path
 
 
+CAROUSEL_STORIES = [
+    {
+        "folder": "01_pilot_kakuno",
+        "item_id": "pilot-kakuno-pen",
+        "seed": 201,
+        "s1_photo": "assets/editorial/kakuno/mood_1.jpg",
+        "s1_focus": (0.5, 0.5),
+        "s1_zoom": 1.0,
+        "s1_title": "A quiet grey pen for morning pages.",
+        "s1_sub": "Pilot Kaküno · matte charcoal hexagonal barrel",
+        "s2_photo": "assets/editorial/kakuno/mood_2.jpg",
+        "s2_focus": (0.5, 0.48),
+        "s2_zoom": 1.0,
+        "s2_note": "Faceted along six crisp edges so it rests safely beside your mug—no clip needed, never rolls away.",
+        "s2_mood_tag": "morning studio flatlay",
+        "s3_photo": "assets/editorial/kakuno/mood_3.jpg",
+        "s3_focus": (0.64, 0.56),
+        "s3_zoom": 1.48,
+        "s3_note": "Featherlight resin body and a Japanese steel nib that starts cleanly without fuss.",
+        "s3_mood_tag": "notes on cotton paper",
+        "s4_photo": "assets/editorial/kakuno/mood_1.jpg",
+        "s4_focus": (0.48, 0.55),
+        "s4_zoom": 1.15,
+        "s4_why": "Most budget fountain pens look loud and glossy. This charcoal barrel pairs understated Japanese restraint with a forgiving nib meant for everyday notebooks.",
+        "s4_materials": "charcoal hexagonal resin · medium steel nib",
+        "s4_invite": "Reply ARCHIVE in comments and we will send the shelf note over.",
+    },
+    {
+        "folder": "02_zouk_wallet",
+        "item_id": "zouk-jute-wallet",
+        "seed": 202,
+        "s1_photo": "assets/editorial/zouk/mood_1.jpg",
+        "s1_focus": (0.5, 0.52),
+        "s1_zoom": 1.0,
+        "s1_title": "Woven carry that belongs on the table.",
+        "s1_sub": "ZOUK handmade jute & terracotta vegan leather wallet",
+        "s2_photo": "assets/editorial/zouk/mood_2.jpg",
+        "s2_focus": (0.5, 0.55),
+        "s2_zoom": 1.0,
+        "s2_note": "Roomy zip silhouette crafted in indigo-coral jacquard with a dedicated sleeve for your phone and loose receipts.",
+        "s2_mood_tag": "midday linen table",
+        "s3_photo": "assets/editorial/zouk/mood_1.jpg",
+        "s3_focus": (0.44, 0.58),
+        "s3_zoom": 1.65,
+        "s3_note": "Up close with raw woven jute threads, tonal stitching, and brushed silver zipper hardware.",
+        "s3_mood_tag": "material study",
+        "s4_photo": "assets/editorial/zouk/mood_2.jpg",
+        "s4_focus": (0.52, 0.62),
+        "s4_zoom": 1.15,
+        "s4_why": "Instead of stiff anonymous synthetics, raw woven jute adds warmth against linen shirts, stoneware cups, and timber café tables.",
+        "s4_materials": "handwoven jute · vegan leather trim · zip pouch",
+        "s4_invite": "Reply CARRY below and we will quietly message you the link.",
+    },
+    {
+        "folder": "03_hasthip_kettle",
+        "item_id": "hasthip-gooseneck-kettle",
+        "seed": 203,
+        "s1_photo": "assets/editorial/kettle/mood_1.jpg",
+        "s1_focus": (0.5, 0.52),
+        "s1_zoom": 1.0,
+        "s1_title": "The kettle that slowed down 7 AM.",
+        "s1_sub": "HASTHIP 1.2L brushed 304 steel stovetop gooseneck",
+        "s2_photo": "assets/editorial/kettle/mood_2.jpg",
+        "s2_focus": (0.5, 0.45),
+        "s2_zoom": 1.0,
+        "s2_note": "An analog dial tucked directly into the lid knob lets you pour right at extraction warmth without extra gadgets.",
+        "s2_mood_tag": "analog lid gauge",
+        "s3_photo": "assets/editorial/kettle/mood_3.jpg",
+        "s3_focus": (0.5, 0.54),
+        "s3_zoom": 1.0,
+        "s3_note": "Slender swan-neck spout and ergonomic black handle built for a calm, steady circular bloom.",
+        "s3_mood_tag": "morning pour-over ritual",
+        "s4_photo": "assets/editorial/kettle/mood_1.jpg",
+        "s4_focus": (0.5, 0.56),
+        "s4_zoom": 1.1,
+        "s4_why": "Tiered stainless geometry looks timeless beside stoneware drippers while delivering slow-flow control at a fraction of café hardware pricing.",
+        "s4_materials": "1.2L 304 steel · lid thermometer · stovetop safe",
+        "s4_invite": "Say BREW below if you'd like the shelf link in your messages.",
+    },
+    {
+        "folder": "04_wipro_garnet_desk",
+        "item_id": "wipro-garnet-lamp",
+        "seed": 204,
+        "s1_photo": "assets/editorial/reels/lamp_night_desk.jpg",
+        "s1_focus": (0.5, 0.5),
+        "s1_zoom": 1.0,
+        "s1_title": "When overhead tubes feel too loud.",
+        "s1_sub": "Wipro Garnet 6W touch lamp · over matte vegan leather",
+        "s2_photo": "assets/editorial/reels/lamp_night_desk.jpg",
+        "s2_focus": (0.58, 0.78),
+        "s2_zoom": 1.55,
+        "s2_note": "Rested above a deep-green 90×45 cm vegan leather blotter that muffles teacup clinks and anchors open pages.",
+        "s2_mood_tag": "tactile dusk corner",
+        "s3_photo": "assets/editorial/reels/lamp_night_desk.jpg",
+        "s3_focus": (0.43, 0.36),
+        "s3_zoom": 1.6,
+        "s3_note": "Three gentle touch-dimmed levels angle cleanly onto the desk instead of washing glare across walls.",
+        "s3_mood_tag": "soft beam geometry",
+        "s4_photo": "assets/editorial/reels/lamp_night_desk.jpg",
+        "s4_focus": (0.48, 0.38),
+        "s4_zoom": 1.05,
+        "s4_why": "Two ordinary essentials—focused warm desk light and a soft stitched mat—quietly turn any basic table into a late-evening study corner.",
+        "s4_materials": "6W touch gooseneck · 3 brightness grades · glare-free",
+        "s4_invite": "Reply DESK below for direct links to both the lamp and blotter.",
+    },
+]
+
+
 def main() -> None:
     data = json.loads((ROOT / "products.json").read_text(encoding="utf-8"))
     items = data["items"]
+    by_id = {it["id"]: it for it in items}
     base_url = data["brand"]["base_url"]
 
+    # Remove legacy single-card affiliate promos if present
+    old_ig = OUT_WEEK / "ig_posts"
+    if old_ig.exists():
+        shutil.rmtree(old_ig)
+
     pin_paths = [render_pin(item, idx) for idx, item in enumerate(items)]
-    ig_paths = [
-        render_ig_starter_post(
-            "post_01_desk_light.png",
-            ROOT / "assets/objects/hero_cabinet.jpg",
-            "01 // DESK & LIGHT",
-            "Five desk upgrades under INR 2,500",
-            [i for i in items if i["pillar_slug"] == "desk-light"],
-            "DESK",
-            seed=101,
-        ),
-        render_ig_starter_post(
-            "post_02_carry_watch.png",
-            ROOT / "assets/objects/carry_watch_scene.jpg",
-            "02 // CARRY & WATCH",
-            "Minimalist dials, wallets and 925 silver",
-            [i for i in items if i["pillar_slug"] == "carry-watch"],
-            "WATCH or CARRY",
-            seed=102,
-        ),
-        render_ig_starter_post(
-            "post_03_home_cafe.png",
-            ROOT / "assets/objects/cafe_craft_scene.jpg",
-            "03 // HOME CAFE & CRAFT",
-            "Slow pour-over tools and wooden kits",
-            [i for i in items if i["pillar_slug"] == "home-cafe"],
-            "BREW",
-            seed=103,
-        ),
-    ]
+    carousel_count = 0
+    for story in CAROUSEL_STORIES:
+        slides = render_object_carousel(story, by_id[story["item_id"]])
+        carousel_count += len(slides)
+
     csv_path = write_pinterest_csv(items, base_url)
-    captions_path, inro_path = write_captions_and_inro(items, base_url)
+    captions_path, inro_path = write_captions_and_inro(base_url)
 
     print(f"Rendered {len(pin_paths)} Pinterest Pins -> {ASSETS_PINS}")
-    print(f"Rendered {len(ig_paths)} IG Starter Posts -> {OUT_IG}")
+    print(f"Rendered {len(CAROUSEL_STORIES)} Art-Store Carousels ({carousel_count} slides) -> {OUT_CAROUSELS}")
     print(f"Exported Pinterest CSV -> {csv_path}")
-    print(f"Exported Reel/IG Captions -> {captions_path}")
+    print(f"Exported Captions -> {captions_path}")
     print(f"Exported Inro Setup -> {inro_path}")
 
 
