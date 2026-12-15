@@ -420,7 +420,7 @@ def write_pinterest_csv(items: list[dict], base_url: str) -> Path:
 
 def write_captions_and_inro(base_url: str) -> tuple[Path, Path]:
     captions_path = OUT_REELS / "captions.txt"
-    captions_text = """# ODDLY KEPT (@oddlykept) — WEEK 1 ART-STORE CAROUSELS, REELS & 2026 IG SEO CAPTIONS
+    captions_text = """# ODDLY KEPT (@oddlykept.archive) — WEEK 1 ART-STORE CAROUSELS, REELS & 2026 IG SEO CAPTIONS
 # Strategy (verified 2026 Instagram guidance):
 # - Hard limit of 3-5 hyper-relevant niche hashtags (avoid banned/generic spam like #reels #viral #explore).
 # - Write searchable descriptive keywords naturally in lines 1-2 (Instagram indexes captions + on-screen text).
