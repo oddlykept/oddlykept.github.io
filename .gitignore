@@ -5,6 +5,7 @@ scripts/fonts/
 __pycache__/
 *.pyc
 .DS_Store
+.env*
 output/*/reels/*.mp4
 output/*/story_ads/*.mp4
 audio/assets/
