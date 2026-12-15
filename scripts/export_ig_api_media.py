@@ -83,56 +83,64 @@ def export_carousels() -> list[dict]:
 
 
 def export_vetted_story() -> str:
-    """Create 1080x1920 JPEG Vetted Standard Story card ready for API Story publishing."""
+    """Create a full-bleed 1080x1920 atmospheric indie shop Story card (zero boilerplate)."""
     W, H = 1080, 1920
+    INK_CREAM = (249, 246, 240)
+    SOFT_CREAM = (230, 224, 212)
+    TERRACOTTA_WARM = (224, 122, 82)
     STONE = (245, 241, 232)
     CHARCOAL = (24, 24, 23)
-    MUTED = (95, 92, 86)
-    TERRACOTTA = (184, 74, 39)
-    PAPER_LINE = (213, 207, 194)
 
-    img = Image.new("RGB", (W, H), STONE)
-    d = ImageDraw.Draw(img)
-    d.rectangle((64, 180, W - 64, H - 220), outline=PAPER_LINE, width=2)
-    d.rectangle((74, 190, W - 74, H - 230), outline=(228, 223, 212), width=1)
-
-    photo = Image.open(ROOT / "assets/editorial/kakuno/mood_1.jpg").convert("RGB")
-    sw, sh = photo.size
-    pw, ph = 820, 620
-    s = min(pw / sw, ph / sh)
-    tw, th = int(pw / s), int(ph / s)
-    # cover crop center
-    scale = min(sw / pw, sh / ph)
-    cw, ch = int(pw * scale), int(ph * scale)
+    src = Image.open(ROOT / "assets/editorial/kakuno/mood_1.jpg").convert("RGB")
+    sw, sh = src.size
+    scale = min(sw / W, sh / H)
+    cw, ch = int(W * scale), int(H * scale)
     l = (sw - cw) // 2
     t = (sh - ch) // 2
-    photo_crop = photo.crop((l, t, l + cw, t + ch)).resize((pw, ph), Image.Resampling.LANCZOS)
-    img.paste(photo_crop, (130, 290))
-    d.rectangle((130, 290, 950, 910), outline=PAPER_LINE, width=2)
+    img = src.crop((l, t, l + cw, t + ch)).resize((W, H), Image.Resampling.LANCZOS).convert("RGBA")
 
-    sans_xs = ImageFont.truetype(str(SFNS_FONT if SFNS_FONT.exists() else FONTS / "InstrumentSans-Var.ttf"), 24)
-    serif = ImageFont.truetype(str(FONTS / "InstrumentSerif-Regular.ttf"), 66)
-    sans_body = ImageFont.truetype(str(SFNS_FONT if SFNS_FONT.exists() else FONTS / "InstrumentSans-Var.ttf"), 31)
+    # Smooth atmospheric bottom & top scrims leaving the sunlit center untouched
+    overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    od = ImageDraw.Draw(overlay)
+    for y in range(0, 320):
+        u = 1.0 - y / 320.0
+        eased = u * u * (3.0 - 2.0 * u)
+        od.line([(0, y), (W, y)], fill=(14, 13, 12, int(68 * eased)))
+    for y in range(980, H):
+        u = min(1.0, (y - 980) / 560.0)
+        eased = u * u * (3.0 - 2.0 * u)
+        od.line([(0, y), (W, y)], fill=(14, 13, 12, int(218 * eased)))
+    img = Image.alpha_composite(img, overlay)
 
-    d.text((130, 965), "#Ad  ·  ODDLY KEPT STANDARD", font=sans_xs, fill=TERRACOTTA)
-    d.text((130, 1020), "Every piece in this cabinet", font=serif, fill=CHARCOAL)
-    d.text((130, 1094), "is checked before it lands here.", font=serif, fill=CHARCOAL)
-    d.line((130, 1190, 240, 1190), fill=TERRACOTTA, width=4)
+    # Whisper-quiet translucent #Ad corner tag safely below IG Story chrome
+    sans_ad = ImageFont.truetype(str(SFNS_FONT if SFNS_FONT.exists() else FONTS / "InstrumentSans-Var.ttf"), 22)
+    badge = Image.new("RGBA", (110, 44), (0, 0, 0, 0))
+    bd = ImageDraw.Draw(badge)
+    bd.rounded_rectangle((0, 0, 108, 42), radius=21, fill=(245, 241, 232, 215))
+    bd.text((28, 9), "#Ad", font=sans_ad, fill=CHARCOAL)
+    img.alpha_composite(badge, (68, 168))
 
-    notes = [
-        "•  Rated ≥ 4.2 ★ across 100+ verified buyers",
-        "•  Selected for natural material and daily utility",
-        "•  As an Amazon Associate I earn from",
-        "   qualifying purchases.",
-    ]
-    y = 1235
-    for line in notes:
-        d.text((130, y), line, font=sans_body, fill=CHARCOAL if not line.startswith("   ") else MUTED)
-        y += 50
+    # Human editorial story typography anchored cleanly in lower-mid Story safe zone
+    d = ImageDraw.Draw(img)
+    sans_xs = ImageFont.truetype(str(FONTS / "InstrumentSans-Var.ttf"), 22)
+    try:
+        sans_xs.set_variation_by_axes([500])
+    except Exception:
+        pass
+    serif = ImageFont.truetype(str(FONTS / "InstrumentSerif-Regular.ttf"), 78)
+    sans_body = ImageFont.truetype(str(SFNS_FONT if SFNS_FONT.exists() else FONTS / "InstrumentSans-Var.ttf"), 30)
 
-    d.text((130, H - 300), "oddlykept.github.io", font=sans_xs, fill=MUTED)
+    d.text((76, 1180), "ODDLY KEPT  ·  OUR FILTER", font=sans_xs, fill=TERRACOTTA_WARM)
+    d.text((76, 1228), "Small objects worth", font=serif, fill=INK_CREAM)
+    d.text((76, 1310), "keeping around.", font=serif, fill=INK_CREAM)
+    d.line((76, 1418, 158, 1418), fill=TERRACOTTA_WARM, width=3)
+
+    d.text((76, 1452), "Everything on this shelf clears 4.2★+ by real buyers", font=sans_body, fill=SOFT_CREAM)
+    d.text((76, 1498), "— chosen for honest materials and daily calm.", font=sans_body, fill=SOFT_CREAM)
+    d.text((76, 1604), "oddlykept.github.io  ·  desk, carry & morning coffee", font=sans_xs, fill=(206, 199, 186))
+
     out = DST_CAROUSELS / "story_vetted_standard.jpg"
-    img.save(out, "JPEG", quality=93, optimize=True)
+    img.convert("RGB").save(out, "JPEG", quality=93, optimize=True)
     return f"{BASE_URL}/assets/carousels/story_vetted_standard.jpg"
 
 
