@@ -34,15 +34,21 @@ def load_env() -> dict[str, str]:
 
 
 def ig_get(url: str) -> dict:
-    with urllib.request.urlopen(url, timeout=30) as r:
-        return json.loads(r.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(url, timeout=30) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"GET failed ({e.code}): {e.read().decode('utf-8', 'ignore')}") from e
 
 
 def ig_post(url: str, params: dict) -> dict:
     data = urllib.parse.urlencode(params).encode("utf-8")
     req = urllib.request.Request(url, data=data, method="POST")
-    with urllib.request.urlopen(req, timeout=45) as r:
-        return json.loads(r.read().decode("utf-8"))
+    try:
+        with urllib.request.urlopen(req, timeout=45) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"POST failed ({e.code}): {e.read().decode('utf-8', 'ignore')}") from e
 
 
 def wait_container(ver: str, cid: str, token: str, timeout_s: int = 180) -> None:
@@ -97,14 +103,17 @@ def publish_story(ver: str, ig_id: str, token: str, image_url: str) -> str:
     return pub["id"]
 
 
-def publish_reel(ver: str, ig_id: str, token: str, video_url: str, caption: str) -> str:
-    c = ig_post(f"https://graph.facebook.com/{ver}/{ig_id}/media", {
+def publish_reel(ver: str, ig_id: str, token: str, video_url: str, caption: str, cover_url: str | None = None) -> str:
+    params = {
         "media_type": "REELS",
         "video_url": video_url,
         "caption": caption,
         "share_to_feed": "true",
         "access_token": token,
-    })
+    }
+    if cover_url:
+        params["cover_url"] = cover_url
+    c = ig_post(f"https://graph.facebook.com/{ver}/{ig_id}/media", params)
     wait_container(ver, c["id"], token, timeout_s=300)
     pub = ig_post(f"https://graph.facebook.com/{ver}/{ig_id}/media_publish", {
         "creation_id": c["id"],
@@ -146,7 +155,7 @@ def main() -> None:
         match = [v for v in manifest["videos"]["story_ads"] + manifest["videos"]["reels"] if v["filename"] == args.reel]
         if not match:
             raise SystemExit(f"Unknown reel {args.reel}")
-        mid = publish_reel(ver, ig_id, token, match[0]["video_url"], match[0]["caption"])
+        mid = publish_reel(ver, ig_id, token, match[0]["video_url"], match[0]["caption"], match[0].get("cover_url"))
         print(f"Published reel {args.reel} -> media_id={mid}")
 
 

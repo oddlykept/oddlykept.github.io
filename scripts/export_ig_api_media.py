@@ -144,6 +144,61 @@ def export_vetted_story() -> str:
     return f"{BASE_URL}/assets/carousels/story_vetted_standard.jpg"
 
 
+def make_reel_cover_jpg(
+    photo_rel: str,
+    eyebrow: str,
+    title_l1: str,
+    title_l2: str,
+    sub: str,
+    out_name: str,
+    focus: tuple[float, float] = (0.5, 0.5),
+) -> str:
+    """Create 1080x1920 sRGB JPEG Reel cover anchored strictly in center 4:5/3:4 safe zone (y=300..1580)."""
+    W, H = 1080, 1920
+    STONE = (245, 241, 232)
+    STONE_ALT = (237, 232, 222)
+    CHARCOAL = (24, 24, 23)
+    MUTED = (95, 92, 86)
+    TERRACOTTA = (184, 74, 39)
+    PAPER_LINE = (213, 207, 194)
+
+    img = Image.new("RGB", (W, H), STONE)
+    d = ImageDraw.Draw(img)
+
+    sans_xs = ImageFont.truetype(str(FONTS / "InstrumentSans-Var.ttf"), 22)
+    try:
+        sans_xs.set_variation_by_axes([500])
+    except Exception:
+        pass
+    sans_sub = ImageFont.truetype(str(SFNS_FONT if SFNS_FONT.exists() else FONTS / "InstrumentSans-Var.ttf"), 26)
+    serif = ImageFont.truetype(str(FONTS / "InstrumentSerif-Regular.ttf"), 68)
+
+    # Mounted exhibition photo window (inside 4:5 & 3:4 safe crop y=320..1580)
+    d.text((100, 326), f"#Ad  ·  {eyebrow}", font=sans_xs, fill=TERRACOTTA)
+    pw, ph = 880, 740
+    src = Image.open(ROOT / photo_rel).convert("RGB")
+    sw, sh = src.size
+    scale = min(sw / pw, sh / ph)
+    cw, ch = int(pw * scale), int(ph * scale)
+    l = max(0, min(sw - cw, int(sw * focus[0] - cw / 2)))
+    t = max(0, min(sh - ch, int(sh * focus[1] - ch / 2)))
+    crop = src.crop((l, t, l + cw, t + ch)).resize((pw, ph), Image.Resampling.LANCZOS)
+
+    d.rectangle((106, 376, 986, 1116), fill=STONE_ALT)
+    img.paste(crop, (100, 370))
+    d.rectangle((100, 370, 980, 1110), outline=PAPER_LINE, width=2)
+
+    d.line((100, 1152, 168, 1152), fill=TERRACOTTA, width=3)
+    d.text((100, 1180), title_l1, font=serif, fill=CHARCOAL)
+    d.text((100, 1254), title_l2, font=serif, fill=CHARCOAL)
+    d.text((100, 1344), sub, font=sans_sub, fill=MUTED)
+    d.text((100, 1424), "oddlykept.github.io", font=sans_xs, fill=MUTED)
+
+    out = DST_CAROUSELS / out_name
+    img.save(out, "JPEG", quality=93, optimize=True)
+    return f"{BASE_URL}/assets/carousels/{out_name}"
+
+
 def export_videos() -> dict:
     story_captions = {
         "story_01_9pm_room.mp4": (
@@ -220,6 +275,24 @@ def export_videos() -> dict:
             "caption": story_captions[mp4.name],
         })
 
+    reel_covers = {
+        "reel_01_desk.mp4": make_reel_cover_jpg(
+            "assets/editorial/reels/lamp_night_desk.jpg", "DESK & LIGHT", "Warm task light over", "matte forest leather.", "wipro garnet 6w lamp · vegan leather blotter", "reel_01_desk_cover.jpg", (0.50, 0.32),
+        ),
+        "reel_02_watch.mp4": make_reel_cover_jpg(
+            "assets/editorial/reels/timex_wrist_editorial.jpg", "ANALOG TIME", "Quiet dials built", "for everyday cuffs.", "timex classics roman · stainless & gold", "reel_02_watch_cover.jpg", (0.50, 0.50),
+        ),
+        "reel_03_brew.mp4": make_reel_cover_jpg(
+            "assets/editorial/kettle/mood_2.jpg", "HOME CAFE", "Slowing down the", "first ten minutes.", "hasthip 1.2l gooseneck · analog lid dial", "reel_03_brew_cover.jpg", (0.50, 0.48),
+        ),
+        "reel_04_carry.mp4": make_reel_cover_jpg(
+            "assets/editorial/zouk/mood_2.jpg", "TACTILE CARRY", "Woven pieces that", "belong on the table.", "zouk jute & terracotta vegan leather", "reel_04_carry_cover.jpg", (0.50, 0.55),
+        ),
+        "reel_05_archive.mp4": make_reel_cover_jpg(
+            "assets/editorial/kakuno/mood_2.jpg", "ANALOG CRAFT", "Ten slow minutes", "away from screens.", "pilot kaküno · hexagonal grey & steel nib", "reel_05_archive_cover.jpg", (0.50, 0.48),
+        ),
+    }
+
     reel_urls = []
     for mp4 in sorted((WEEK_DIR / "reels").glob("*.mp4")):
         dst = DST_VID_REELS / mp4.name
@@ -227,6 +300,7 @@ def export_videos() -> dict:
         reel_urls.append({
             "filename": mp4.name,
             "video_url": f"{BASE_URL}/assets/videos/reels/{mp4.name}",
+            "cover_url": reel_covers[mp4.name],
             "caption": reel_captions[mp4.name],
         })
 
