@@ -199,6 +199,70 @@ def make_reel_cover_jpg(
     return f"{BASE_URL}/assets/carousels/{out_name}"
 
 
+def make_story_cover_jpg(
+    photo_rel: str,
+    eyebrow: str,
+    title_l1: str,
+    title_l2: str,
+    sub: str,
+    out_name: str,
+    focus: tuple[float, float] = (0.5, 0.5),
+) -> str:
+    """Create a 1080x1920 full-bleed warm film cover with typography strictly inside 3:4/4:5 safe crop (y=320..1580)."""
+    W, H = 1080, 1920
+    INK_CREAM = (249, 246, 240)
+    SOFT_CREAM = (230, 224, 212)
+    WARM_AMBER = (224, 122, 82)
+    STONE = (245, 241, 232)
+    CHARCOAL = (24, 24, 23)
+
+    src = Image.open(ROOT / photo_rel).convert("RGB")
+    sw, sh = src.size
+    scale = min(sw / W, sh / H)
+    cw, ch = int(W * scale), int(H * scale)
+    l = max(0, min(sw - cw, int(sw * focus[0] - cw / 2)))
+    t = max(0, min(sh - ch, int(sh * focus[1] - ch / 2)))
+    img = src.crop((l, t, l + cw, t + ch)).resize((W, H), Image.Resampling.LANCZOS).convert("RGBA")
+
+    # Smooth bottom gradient inside the center-crop lower band (y=980..1720) so 3:4 grid & 4:5 feed stay high-contrast
+    overlay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    od = ImageDraw.Draw(overlay)
+    for y in range(960, H):
+        u = min(1.0, (y - 960) / 560.0)
+        eased = u * u * (3.0 - 2.0 * u)
+        od.line([(0, y), (W, y)], fill=(14, 13, 12, int(205 * eased)))
+    img = Image.alpha_composite(img, overlay)
+
+    sans_xs = ImageFont.truetype(str(FONTS / "InstrumentSans-Var.ttf"), 22)
+    try:
+        sans_xs.set_variation_by_axes([500])
+    except Exception:
+        pass
+    sans_sub = ImageFont.truetype(str(SFNS_FONT if SFNS_FONT.exists() else FONTS / "InstrumentSans-Var.ttf"), 27)
+    serif = ImageFont.truetype(str(FONTS / "InstrumentSerif-Regular.ttf"), 72)
+
+    # Discreet top badge inside 3:4 center grid top margin (y=320)
+    badge = Image.new("RGBA", (116, 44), (0, 0, 0, 0))
+    bd = ImageDraw.Draw(badge)
+    bd.rounded_rectangle((0, 0, 114, 42), radius=21, fill=(245, 241, 232, 224))
+    bd.text((31, 9), "#Ad", font=sans_sub, fill=CHARCOAL)
+    img.alpha_composite(badge, (72, 326))
+
+    d = ImageDraw.Draw(img)
+    d.text((74, 1254), eyebrow, font=sans_xs, fill=WARM_AMBER)
+    d.text((74, 1296), title_l1, font=serif, fill=INK_CREAM)
+    if title_l2:
+        d.text((74, 1372), title_l2, font=serif, fill=INK_CREAM)
+        sub_y = 1466
+    else:
+        sub_y = 1390
+    d.text((74, sub_y), sub, font=sans_sub, fill=SOFT_CREAM)
+
+    out = DST_CAROUSELS / out_name
+    img.convert("RGB").save(out, "JPEG", quality=93, optimize=True)
+    return f"{BASE_URL}/assets/carousels/{out_name}"
+
+
 def export_videos() -> dict:
     story_captions = {
         "story_01_9pm_room.mp4": (
@@ -265,6 +329,24 @@ def export_videos() -> dict:
         ),
     }
 
+    story_covers = {
+        "story_01_9pm_room.mp4": make_story_cover_jpg(
+            "assets/editorial/reels/lamp_night_desk.jpg", "DESK & LIGHT", "When overhead", "lights feel too loud.", "wipro garnet 6w + vegan blotter", "story_01_desk_cover.jpg", (0.50, 0.48),
+        ),
+        "story_02_noisy_wrist.mp4": make_story_cover_jpg(
+            "assets/editorial/reels/timex_wrist_editorial.jpg", "ANALOG TIME", "Wear time without", "the buzz.", "timex classics · crisp roman dial", "story_02_watch_cover.jpg", (0.50, 0.50),
+        ),
+        "story_03_bitter_7am.mp4": make_story_cover_jpg(
+            "assets/editorial/kettle/mood_1.jpg", "HOME CAFE", "Why 7 AM coffee", "tastes bitter.", "hasthip 1.2l gooseneck kettle", "story_03_brew_cover.jpg", (0.50, 0.52),
+        ),
+        "story_04_the_table_swap.mp4": make_story_cover_jpg(
+            "assets/editorial/zouk/mood_2.jpg", "TACTILE CARRY", "Made for tables,", "not hidden pockets.", "zouk handmade jute + vegan leather", "story_04_carry_cover.jpg", (0.50, 0.56),
+        ),
+        "story_05_ten_slow_minutes.mp4": make_story_cover_jpg(
+            "assets/editorial/kakuno/mood_1.jpg", "ANALOG CRAFT", "Ten slow minutes", "before opening apps.", "pilot kaküno matte fountain pen", "story_05_archive_cover.jpg", (0.50, 0.54),
+        ),
+    }
+
     story_urls = []
     for mp4 in sorted((WEEK_DIR / "story_ads").glob("*.mp4")):
         dst = DST_VID_STORY / mp4.name
@@ -272,6 +354,7 @@ def export_videos() -> dict:
         story_urls.append({
             "filename": mp4.name,
             "video_url": f"{BASE_URL}/assets/videos/story_ads/{mp4.name}",
+            "cover_url": story_covers[mp4.name],
             "caption": story_captions[mp4.name],
         })
 
